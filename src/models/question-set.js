@@ -23,6 +23,7 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING(80),
         allowNull: true,
       },
+      cover_path: DataTypes.STRING(255),
       grade_level: {
         type: DataTypes.STRING(40),
         allowNull: true,

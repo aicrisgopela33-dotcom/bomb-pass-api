@@ -985,6 +985,436 @@
       ]
     },
     {
+      "name": "Question bank",
+      "item": [
+        {
+          "name": "Page by title",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets?page=1&limit=1&sort=title",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"One set maximum\", () => pm.expect(pm.response.json().data.length).to.be.at.most(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search with no matches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets?q=NoMatchWeek13ABC",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Search is empty\", () => pm.expect(pm.response.json().data).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a non-allow-listed sort",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets?sort=unknown",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"VALIDATION_FAILED\", () => pm.expect(pm.response.json().error.code).to.equal(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a player creating a question",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Not allowed\",\n  \"type\": \"multiple_choice\",\n  \"choices\": [\n    \"Correct choice\",\n    \"Wrong choice\"\n  ],\n  \"correct_index\": 0,\n  \"time_limit_seconds\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject an out-of-range answer key",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Invalid correct choice\",\n  \"type\": \"multiple_choice\",\n  \"choices\": [\n    \"Correct choice\",\n    \"Wrong choice\"\n  ],\n  \"correct_index\": 3,\n  \"time_limit_seconds\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"INVALID_CHOICES\", () => pm.expect(pm.response.json().error.code).to.equal(\"INVALID_CHOICES\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create question one",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"What does a successful response indicate?\",\n  \"type\": \"multiple_choice\",\n  \"choices\": [\n    \"Correct choice\",\n    \"Wrong choice\"\n  ],\n  \"correct_index\": 0,\n  \"time_limit_seconds\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"bankQuestionId\", pm.response.json().question.question_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create question two",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Which choice completes this test?\",\n  \"type\": \"multiple_choice\",\n  \"choices\": [\n    \"Correct choice\",\n    \"Wrong choice\"\n  ],\n  \"correct_index\": 0,\n  \"time_limit_seconds\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read a set with the two questions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}?include=questions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Two questions included\", () => pm.expect(pm.response.json().questions).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit the first question",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions/{{bankQuestionId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Which choice marks a successful demo?\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a disposable question",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Delete this question\",\n  \"type\": \"multiple_choice\",\n  \"choices\": [\n    \"Correct choice\",\n    \"Wrong choice\"\n  ],\n  \"correct_index\": 0,\n  \"time_limit_seconds\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"removeQuestionId\", pm.response.json().question.question_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the disposable question",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions/{{removeQuestionId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload a PNG cover",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/cover",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "cover",
+                  "type": "file",
+                  "src": "postman/fixtures/cover.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cover stored\", () => pm.expect(pm.response.json().cover_path).to.match(/\\.png$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject non-image upload",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/cover",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "cover",
+                  "type": "file",
+                  "src": "postman/fixtures/not-a-picture.txt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"INVALID_COVER\", () => pm.expect(pm.response.json().error.code).to.equal(\"INVALID_COVER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a cover over 1 MB",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/cover",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "cover",
+                  "type": "file",
+                  "src": "postman/fixtures/oversize-cover.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 413\", () => pm.response.to.have.status(413));",
+                  "pm.test(\"Cover is too large\", () => pm.expect(pm.response.json().error.code).to.equal(\"COVER_TOO_LARGE\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Sessions and players",
       "item": [
         {
@@ -1048,6 +1478,39 @@
                 "exec": [
                   "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
                   "if (pm.response.code < 300) pm.collectionVariables.set(\"sessionId\", pm.response.json().session_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A used set is frozen",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/question-sets/{{sessionSetId}}/questions/{{bankQuestionId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Do not change\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"QUESTION_SET_FROZEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"QUESTION_SET_FROZEN\"));"
                 ]
               }
             }

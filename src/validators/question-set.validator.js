@@ -1,8 +1,8 @@
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 const idParam = [
   param('id')
-    .isInt({ min: 1 })
+    .isInt({ min: 1, max: 2147483647 })
     .withMessage('id must be a positive integer.')
     .toInt(),
 ];
@@ -68,7 +68,16 @@ const updateRules = [
     .withMessage('grade_level must be at most 40 characters long.'),
 ];
 
+const listRules = [
+  query('page').optional().isInt({ min: 1, max: 1000000 }).toInt(),
+  query('limit').optional().isInt({ min: 1, max: 100 }).toInt(),
+  query('q').optional().isString().bail().trim().isLength({ max: 120 }),
+  query('sort').optional().isIn(['question_set_id', 'title', 'subject', 'grade_level']),
+  query('order').optional().isIn(['asc', 'desc', 'ASC', 'DESC']).customSanitizer((value) => value.toUpperCase()),
+];
+
 module.exports = {
+  listRules,
   idParam,
   createRules,
   updateRules,

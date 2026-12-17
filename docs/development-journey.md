@@ -12,3 +12,9 @@ Student: Aicris Gopela
 - **AI assistance.** Codex drafted the M1 implementation and ran the local verification.
 
 Before submitting, add your section, group, actual work dates and hours, commit hashes, pull request link, and an explanation of a design decision in your own words.
+
+## M2 · Question bank
+
+- Added paged question sets, transactional question and choice changes, cover uploads, and JSON transfer.
+- The database row lock on the set keeps session creation and content edits from racing.
+- A question stores one correct index. The API rejects indexes outside the submitted choices.

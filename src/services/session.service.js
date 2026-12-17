@@ -1,3 +1,4 @@
+const { sequelize } = require('../models');
 const AppError = require('../errors/app-error');
 const sessionRepository = require('../repositories/session.repository');
 const questionSetRepository = require('../repositories/question-set.repository');
@@ -34,33 +35,36 @@ async function findOrFail(sessionId) {
 }
 
 async function create(data, user) {
-  const questionSet = await questionSetRepository.findById(data.question_set_id);
-  if (!questionSet) {
-    throw AppError.notFound(
-      'QUESTION_SET_NOT_FOUND',
-      `No question set has the id ${data.question_set_id}.`
-    );
-  }
+  return sequelize.transaction(async (transaction) => {
+    const questionSet = await questionSetRepository.findById(data.question_set_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!questionSet) {
+      throw AppError.notFound(
+        'QUESTION_SET_NOT_FOUND',
+        `No question set has the id ${data.question_set_id}.`
+      );
+    }
+    if (questionSet.owner_user_id !== user.user_id && user.role !== 'ADMIN') {
+      throw AppError.forbidden('FORBIDDEN', 'This question set belongs to another host.');
+    }
 
-  const existingOpen = await sessionRepository.findOpenByHost(user.user_id);
-  if (existingOpen) {
-    throw AppError.conflict(
-      'ACTIVE_SESSION_EXISTS',
-      'You already have an active or waiting game session.'
-    );
-  }
+    const existingOpen = await sessionRepository.findOpenByHost(user.user_id);
+    if (existingOpen) {
+      throw AppError.conflict('ACTIVE_SESSION_EXISTS', 'You already have an active or waiting game session.');
+    }
 
-  const joinCode = await createUniqueJoinCode();
-
-  return sessionRepository.create({
-    host_user_id: user.user_id,
-    question_set_id: data.question_set_id,
-    join_code: joinCode,
-    status: 'waiting',
-    duration_limit_minutes: data.duration_limit_minutes ?? 10,
-    bomb_time_limit_seconds: data.bomb_time_limit_seconds ?? 30,
-    current_cycle_number: 1,
-    created_at: new Date(),
+    return sessionRepository.create({
+      host_user_id: user.user_id,
+      question_set_id: data.question_set_id,
+      join_code: await createUniqueJoinCode(),
+      status: 'waiting',
+      duration_limit_minutes: data.duration_limit_minutes ?? 10,
+      bomb_time_limit_seconds: data.bomb_time_limit_seconds ?? 30,
+      current_cycle_number: 1,
+      created_at: new Date(),
+    }, { transaction });
   });
 }
 

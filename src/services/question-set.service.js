@@ -1,73 +1,64 @@
-const AppError = require('../errors/app-error');
-const questionSetRepository = require('../repositories/question-set.repository');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const { randomUUID } = require('node:crypto');
+const sets = require('../repositories/question-set.repository');
+const { assertOwner, editableSet } = require('./question-bank.service');
 
-async function findOrFail(questionSetId) {
-  const set = await questionSetRepository.findById(questionSetId);
-  if (!set) {
-    throw AppError.notFound(
-      'QUESTION_SET_NOT_FOUND',
-      `No question set has the id ${questionSetId}.`
-    );
-  }
-  return set;
-}
+const coverDir = path.resolve(__dirname, '../../uploads/covers');
 
-function canModify(questionSet, user) {
-  if (!user) return false;
-  return questionSet.owner_user_id === user.user_id || user.role === 'ADMIN';
-}
-
-async function list(user) {
-  if (user && user.role === 'ADMIN') {
-    return questionSetRepository.findAll();
-  }
-  return questionSetRepository.findAllByOwner(user.user_id);
-}
-
-async function getOne(questionSetId, user) {
-  const set = await findOrFail(questionSetId);
-  if (!canModify(set, user)) {
-    throw AppError.forbidden(
-      'FORBIDDEN',
-      'This question set belongs to another host.'
-    );
-  }
-  return set;
-}
-
-async function create(data, user) {
-  return questionSetRepository.create({
-    ...data,
-    owner_user_id: user.user_id,
+async function list(user, query) {
+  const { page = 1, limit = 20, sort = 'question_set_id', order = 'ASC', q } = query;
+  const { rows, count } = await sets.findPage(user.role === 'ADMIN' ? null : user.user_id, {
+    page, limit, sort, order, q,
   });
+  return { data: rows, meta: { page, limit, total: count, pages: Math.ceil(count / limit) } };
 }
 
-async function update(questionSetId, changes, user) {
-  const set = await findOrFail(questionSetId);
-  if (!canModify(set, user)) {
-    throw AppError.forbidden(
-      'FORBIDDEN',
-      'This question set belongs to another host.'
-    );
+async function getOne(id, user, include) {
+  const set = include ? await sets.findWithQuestions(id) : await sets.findById(id);
+  assertOwner(set, user, !include);
+  return set;
+}
+
+function create(data, user) {
+  return sets.create({ ...data, owner_user_id: user.user_id });
+}
+
+function update(id, changes, user) {
+  return editableSet(id, user, (set, transaction) => set.update(changes, { transaction }), true);
+}
+
+async function deleteCover(coverPath) {
+  if (/^\/uploads\/covers\/[0-9a-f-]+\.(png|jpg)$/.test(coverPath ?? '')) {
+    await fs.rm(path.join(coverDir, path.basename(coverPath)), { force: true }).catch((error) => {
+      console.error('Could not clean up an unused cover:', error.code);
+    });
   }
-  return questionSetRepository.update(set, changes);
 }
 
-async function remove(questionSetId, user) {
-  const set = await findOrFail(questionSetId);
-  if (!canModify(set, user)) {
-    throw AppError.forbidden(
-      'FORBIDDEN',
-      'This question set belongs to another host.'
-    );
-  }
-  await questionSetRepository.remove(set);
+async function remove(id, user) {
+  const coverPath = await editableSet(id, user, async (set, transaction) => {
+    await set.destroy({ transaction });
+    return set.cover_path;
+  }, true);
+  await deleteCover(coverPath);
 }
 
-module.exports = {
-  list,
-  getOne,
-  create,
-  update,
-  remove,
-};
+async function uploadCover(id, file, user) {
+  const name = randomUUID() + '.' + file.extension;
+  const coverPath = '/uploads/covers/' + name;
+  let previous;
+  const saved = await editableSet(id, user, async (set, transaction) => {
+    previous = set.cover_path;
+    await fs.mkdir(coverDir, { recursive: true });
+    await fs.writeFile(path.join(coverDir, name), file.buffer, { flag: 'wx' });
+    return set.update({ cover_path: coverPath }, { transaction });
+  }).catch(async (error) => {
+    await deleteCover(coverPath);
+    throw error;
+  });
+  await deleteCover(previous);
+  return saved;
+}
+
+module.exports = { list, getOne, create, update, remove, uploadCover };
