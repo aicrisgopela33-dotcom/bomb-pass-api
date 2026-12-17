@@ -1,45 +1,35 @@
-const { sequelize } = require('../models');
+const token = require('../security/token');
+const users = require('../repositories/user.repository');
+const AppError = require('../errors/app-error');
 
-// Temporary Week 11 stand-in until Week 12 authentication exists.
-// Disabled when NODE_ENV === 'production'.
 async function currentUser(req, res, next) {
-  if (process.env.NODE_ENV === 'production') {
-    return next();
+  const header = req.get('Authorization');
+  if (!header) return next();
+
+  const bearer = /^Bearer ([^\s,]+)$/i.exec(header);
+  if (!bearer) {
+    throw AppError.unauthorized('INVALID_TOKEN', 'Use Authorization: Bearer <token>.');
   }
 
-  const rawHeader = req.get('X-Demo-User');
-  if (!rawHeader) {
-    req.user = null;
-    return next();
-  }
-
-  const userId = Number(rawHeader);
-  if (!Number.isInteger(userId) || userId <= 0) {
-    req.user = null;
-    return next();
-  }
-
+  let payload;
   try {
-    const [rows] = await sequelize.query(
-      'SELECT user_id, role FROM users WHERE user_id = :userId LIMIT 1',
-      {
-        replacements: { userId },
-      }
-    );
-
-    if (!rows || rows.length === 0) {
-      req.user = null;
-      return next();
-    }
-
-    req.user = {
-      user_id: rows[0].user_id,
-      role: rows[0].role,
-    };
-    return next();
-  } catch (err) {
-    return next(err);
+    payload = token.verify(bearer[1]);
+  } catch {
+    throw AppError.unauthorized('INVALID_TOKEN', 'This login token is invalid or expired.');
   }
+
+  const userId = Number(payload.sub);
+  if (!Number.isInteger(userId) || userId < 1 || userId > 2147483647) {
+    throw AppError.unauthorized('INVALID_TOKEN', 'This login token has an invalid account ID.');
+  }
+
+  const account = await users.findById(userId);
+  if (!account) {
+    throw AppError.unauthorized('INVALID_TOKEN', 'This account no longer exists.');
+  }
+
+  req.user = account;
+  return next();
 }
 
 module.exports = currentUser;
