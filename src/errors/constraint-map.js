@@ -1,4 +1,14 @@
 const CONSTRAINT_MAP = {
+  users_school_id_key: {
+    status: 409,
+    code: 'SCHOOL_ID_TAKEN',
+    message: 'That school ID already has an account.',
+  },
+  users_email_key: {
+    status: 409,
+    code: 'EMAIL_TAKEN',
+    message: 'That email already has an account.',
+  },
   uq_players_session_nickname: {
     status: 409,
     code: 'NICKNAME_TAKEN',

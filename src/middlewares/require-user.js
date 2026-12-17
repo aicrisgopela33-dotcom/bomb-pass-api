@@ -6,7 +6,7 @@ function requireUser(...roles) {
       return next(
         AppError.unauthorized(
           'AUTH_REQUIRED',
-          'Who you are first: send the X-Demo-User header.'
+          'Log in and send your Bearer token.'
         )
       );
     }

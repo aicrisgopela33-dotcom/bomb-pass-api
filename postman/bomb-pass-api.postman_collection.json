@@ -1,128 +1,1323 @@
 {
   "info": {
-    "name": "Bomb Pass API - Week 11",
+    "name": "Bomb Pass API - Week 12",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:3001/api/v1" },
-    { "key": "demoUserId", "value": "1" },
-    { "key": "hubKey", "value": "CHANGE_ME_HUB_KEY" }
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3001/api/v1"
+    },
+    {
+      "key": "demoPassword",
+      "value": "GopelaLocalDemo2026"
+    },
+    {
+      "key": "practicePassword",
+      "value": "PracticeAccount2026"
+    },
+    {
+      "key": "hubKey",
+      "value": "CHANGE_ME_HUB_KEY"
+    }
   ],
   "item": [
     {
-      "name": "Question Sets - List",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "X-Demo-User", "value": "{{demoUserId}}" }],
-        "url": "{{baseUrl}}/question-sets"
-      }
-    },
-    {
-      "name": "Question Sets - Create",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-Demo-User", "value": "{{demoUserId}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"title\": \"Library Trivia Set\",\n  \"subject\": \"General Knowledge\"\n}"
+      "name": "Log in (run this folder first)",
+      "item": [
+        {
+          "name": "Log in as the seeded host",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-0001\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role is HOST\", () => pm.expect(pm.response.json().user.role).to.equal(\"HOST\"));",
+                  "pm.test(\"JWT is returned\", () => pm.expect(pm.response.json().token.split(\".\")).to.have.lengthOf(3));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"hostToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
-        "url": "{{baseUrl}}/question-sets"
-      }
-    },
-    {
-      "name": "Question Sets - Patch 1",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-Demo-User", "value": "{{demoUserId}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"subject\": \"General Knowledge\"\n}"
+        {
+          "name": "Log in as the seeded player",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-1001\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role is PLAYER\", () => pm.expect(pm.response.json().user.role).to.equal(\"PLAYER\"));",
+                  "pm.test(\"JWT is returned\", () => pm.expect(pm.response.json().token.split(\".\")).to.have.lengthOf(3));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"playerToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
-        "url": "{{baseUrl}}/question-sets/1"
-      }
+        {
+          "name": "Log in as the seeded admin",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-0002\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role is ADMIN\", () => pm.expect(pm.response.json().user.role).to.equal(\"ADMIN\"));",
+                  "pm.test(\"JWT is returned\", () => pm.expect(pm.response.json().token.split(\".\")).to.have.lengthOf(3));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"adminToken\", pm.response.json().token);",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"adminId\", pm.response.json().user.user_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "Question Sets - Delete 1 (Expect 409 if in use)",
-      "request": {
-        "method": "DELETE",
-        "header": [{ "key": "X-Demo-User", "value": "{{demoUserId}}" }],
-        "url": "{{baseUrl}}/question-sets/1"
-      }
-    },
-    {
-      "name": "Sessions - Create",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-Demo-User", "value": "{{demoUserId}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"question_set_id\": 1\n}"
+      "name": "Accounts",
+      "item": [
+        {
+          "name": "Register an account",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9911\",\n  \"full_name\": \"Week 12 Practice Account\",\n  \"email\": \"week12.account@bombpass.test\",\n  \"password\": \"{{practicePassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Password fields stay private\", () => {",
+                  "  const user = pm.response.json().user;",
+                  "  pm.expect(user).not.to.have.property(\"password_hash\");",
+                  "  pm.expect(user).not.to.have.property(\"password\");",
+                  "});",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"practiceId\", pm.response.json().user.user_id);"
+                ]
+              }
+            }
+          ]
         },
-        "url": "{{baseUrl}}/sessions"
-      }
-    },
-    {
-      "name": "Sessions - Start 1",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "X-Demo-User", "value": "{{demoUserId}}" }],
-        "url": "{{baseUrl}}/sessions/1/start"
-      }
-    },
-    {
-      "name": "Sessions - End 1",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "X-Demo-User", "value": "{{demoUserId}}" }],
-        "url": "{{baseUrl}}/sessions/1/end"
-      }
-    },
-    {
-      "name": "Players - Join",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-Demo-User", "value": "2" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"session_id\": 1\n}"
+        {
+          "name": "Reject duplicate school ID",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9911\",\n  \"full_name\": \"Week 12 Practice Account\",\n  \"email\": \"week12.duplicate@bombpass.test\",\n  \"password\": \"{{practicePassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error code is SCHOOL_ID_TAKEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"SCHOOL_ID_TAKEN\"));"
+                ]
+              }
+            }
+          ]
         },
-        "url": "{{baseUrl}}/players/join"
-      }
+        {
+          "name": "Reject duplicate email",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9912\",\n  \"full_name\": \"Week 12 Practice Account\",\n  \"email\": \"week12.account@bombpass.test\",\n  \"password\": \"{{practicePassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error code is EMAIL_TAKEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"EMAIL_TAKEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registration always creates a player",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9912\",\n  \"full_name\": \"Week 12 Practice Account\",\n  \"email\": \"week12.second@bombpass.test\",\n  \"password\": \"{{practicePassword}}\",\n  \"role\": \"ADMIN\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Role is PLAYER\", () => pm.expect(pm.response.json().user.role).to.equal(\"PLAYER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject weak password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9911\",\n  \"full_name\": \"Week 12 Practice Account\",\n  \"email\": \"week12.account@bombpass.test\",\n  \"password\": \"abc\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error code is VALIDATION_FAILED\", () => pm.expect(pm.response.json().error.code).to.equal(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject invalid school ID format",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"oops\",\n  \"full_name\": \"Week 12 Practice Account\",\n  \"email\": \"week12.account@bombpass.test\",\n  \"password\": \"{{practicePassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error code is VALIDATION_FAILED\", () => pm.expect(pm.response.json().error.code).to.equal(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a non-text login password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9911\",\n  \"password\": 123456789\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error code is VALIDATION_FAILED\", () => pm.expect(pm.response.json().error.code).to.equal(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject wrong password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9911\",\n  \"password\": \"WrongPracticePassword2026\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.equal(\"INVALID_CREDENTIALS\"));",
+                  "if (pm.response.code === 401) pm.collectionVariables.set(\"invalidCredentialsBody\", pm.response.text());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject unknown school ID with the same response",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9913\",\n  \"password\": \"WrongPracticePassword2026\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.equal(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identical login errors\", () => pm.expect(pm.response.json()).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"invalidCredentialsBody\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as the newly registered player",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-9911\",\n  \"password\": \"{{practicePassword}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role is PLAYER\", () => pm.expect(pm.response.json().user.role).to.equal(\"PLAYER\"));",
+                  "pm.test(\"JWT is returned\", () => pm.expect(pm.response.json().token.split(\".\")).to.have.lengthOf(3));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"practiceToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the authenticated account",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Password fields stay private\", () => {",
+                  "  const user = pm.response.json().user;",
+                  "  pm.expect(user).not.to.have.property(\"password_hash\");",
+                  "  pm.expect(user).not.to.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject missing Bearer token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is AUTH_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"AUTH_REQUIRED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject changed Bearer token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}changed"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is INVALID_TOKEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"INVALID_TOKEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject old demo header",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "header": [
+              {
+                "key": "X-Demo-User",
+                "value": "1"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is AUTH_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"AUTH_REQUIRED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player cannot list accounts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player cannot change roles",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/users/not-an-id/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"invalid\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin lists accounts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"The list excludes hashes\", () => pm.response.json().users.forEach(user => pm.expect(user).not.to.have.property(\"password_hash\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin cannot change own role",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/users/{{adminId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"HOST\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error code is SELF_ROLE_CHANGE\", () => pm.expect(pm.response.json().error.code).to.equal(\"SELF_ROLE_CHANGE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin rejects invalid role",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/users/{{practiceId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"OWNER\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error code is VALIDATION_FAILED\", () => pm.expect(pm.response.json().error.code).to.equal(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin promotes player to host",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/users/{{practiceId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"HOST\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Promoted to HOST\", () => pm.expect(pm.response.json().user.role).to.equal(\"HOST\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Existing token sees the current role",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Current role is HOST\", () => pm.expect(pm.response.json().user.role).to.equal(\"HOST\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "Players - Leave 1",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "X-Demo-User", "value": "2" }],
-        "url": "{{baseUrl}}/players/1/leave"
-      }
+      "name": "Question sets",
+      "item": [
+        {
+          "name": "Require authentication for question sets",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is AUTH_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"AUTH_REQUIRED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player cannot create a question set",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host lists owned question sets",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hostToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host creates a disposable question set",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Week 12 Practice Set\",\n  \"subject\": \"General Knowledge\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hostToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"disposableSetId\", pm.response.json().question_set_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host reads the disposable set",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets/{{disposableSetId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hostToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Other host cannot read the private set",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/question-sets/{{disposableSetId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host updates the disposable set",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/question-sets/{{disposableSetId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Software Engineering\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hostToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host deletes the disposable set",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/question-sets/{{disposableSetId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hostToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promoted host creates a separate set",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/question-sets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Week 12 Session Set\",\n  \"subject\": \"General Knowledge\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"sessionSetId\", pm.response.json().question_set_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "Results - Unauthorized (Expect 401)",
-      "request": {
-        "method": "GET",
-        "url": "http://127.0.0.1:3001/results"
-      }
+      "name": "Sessions and players",
+      "item": [
+        {
+          "name": "Player cannot create a session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promoted host creates a session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_set_id\": \"{{sessionSetId}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"sessionId\", pm.response.json().session_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public reads a waiting session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Session is waiting\", () => pm.expect(pm.response.json().status).to.equal(\"waiting\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Require a token to join",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}/players/join",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Week12Player\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is AUTH_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"AUTH_REQUIRED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player joins the waiting session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}/players/join",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Week12Player\"\n}"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"playerId\", pm.response.json().player_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public lists players in the session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}/players",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Joined player appears\", () => pm.expect(pm.response.json().map(player => player.player_id)).to.include(Number(pm.collectionVariables.get(\"playerId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player cannot start the session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}/start",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Session host starts the game",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}/start",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Session is playing\", () => pm.expect(pm.response.json().status).to.equal(\"playing\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Session host ends the game",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionId}}/end",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Session is ended\", () => pm.expect(pm.response.json().status).to.equal(\"ended\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "Results - With Hub Key (Expect 200)",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "X-Hub-Key", "value": "{{hubKey}}" }],
-        "url": "http://127.0.0.1:3001/results"
-      }
+      "name": "Hub contract",
+      "item": [
+        {
+          "name": "Check API health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read public game information",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/game-info",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject results request without a Hub key",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/results",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is HUB_KEY_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"HUB_KEY_REQUIRED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read seeded results with the Hub key",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/results",
+            "header": [
+              {
+                "key": "X-Hub-Key",
+                "value": "{{hubKey}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

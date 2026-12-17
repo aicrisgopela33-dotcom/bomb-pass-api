@@ -91,7 +91,28 @@ The extra `20261016094707-add-session-player-foreign-keys.js` migration is not a
 
 ## Game API Endpoints (Week 11)
 
-Authentication uses the `X-Demo-User` header (user ID) for player/host routes, or `X-Hub-Key` for `/results`.
+Authenticate with `POST /api/v1/auth/login` and send the returned token as
+`Authorization: Bearer <token>` on protected routes. Hub results use `X-Hub-Key`.
+Set `JWT_SECRET` in your local `.env` before starting the API. Generate it with
+`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+
+### Demo accounts
+
+On a disposable local database, run the migrations and seeders. The shared
+fixture password is `GopelaLocalDemo2026`.
+
+| Role | School ID |
+| --- | --- |
+| Host | `2099-0001` |
+| Admin | `2099-0002` |
+| Player | `2099-1001` |
+
+Use the Postman collection in `postman/` on a freshly seeded disposable database.
+Set `baseUrl` and `hubKey` for that database, and run the collection in order.
+The first folder signs in and saves the tokens. The collection creates test rows.
+
+Run `CHECK_WEEK=12 npm run check` against a disposable local database. The
+course check resets its target database during the run.
 
 | Method | Path | Who May Call It | Purpose |
 |---|---|---|---|

@@ -1,0 +1,14 @@
+# Development journey for the Bomb Pass API
+
+Student: Aicris Gopela
+
+## M1 · Accounts, passwords and tokens
+
+- **Goal.** Give players, hosts, and administrators accounts that can sign in and use the routes allowed for their role.
+- **Changes.** Add a nullable bcrypt hash column and local demo seeder. Add registration, login, account lookup, and administrator role management. Replace the Week 11 identity middleware with bearer-token authentication.
+- **Problem and resolution.** The Week 11 identity header accepted a user ID supplied by the caller. The API now verifies a signed token, then reads the account and its current role from the database.
+- **Design changes to record.** Add `users.password_hash` to the data dictionary. Add `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /users`, and `PATCH /users/:id/role` to the endpoint table.
+- **Local verification.** The Week 12 scorecard passed 35 checks on a disposable PostgreSQL database. The Postman collection ran 46 requests and passed all 86 assertions.
+- **AI assistance.** Codex drafted the M1 implementation and ran the local verification.
+
+Before submitting, add your section, group, actual work dates and hours, commit hashes, pull request link, and an explanation of a design decision in your own words.
