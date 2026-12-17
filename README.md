@@ -152,7 +152,18 @@ course check resets its target database during the run.
   the Hub. An explicit host end has no winner. The duration cap and last-player
   endings select the highest-ranked active player at the point the game ends.
 
-## Production rehearsal
+## How to run the tests
+
+Run `npm ci` and configure the discrete database settings in a local `.env`.
+Use a disposable PostgreSQL instance and an account allowed to create databases.
+Jest prepares and rebuilds only `<DB_NAME>_test`; it rejects `DATABASE_URL`
+and production mode. Set `CORS_ORIGINS` to one or more comma-separated origins.
+
+- `npm test` runs the unit and HTTP tests.
+- `npm run test:coverage` collects coverage and enforces 60% lines.
+- `CHECK_WEEK=14 npm run check` runs the course scorecard. Use a disposable
+  database because the scorecard resets the configured database during its run.
+  In PowerShell use `$env:CHECK_WEEK = '14'` before running the command.
 
 For a local production rehearsal, provide `DATABASE_URL`, `NODE_ENV=production`,
 `JWT_SECRET`, `HUB_API_KEY`, `CORS_ORIGINS`, `ADMIN_SCHOOL_ID`, and

@@ -26,3 +26,10 @@ Before submitting, add your section, group, actual work dates and hours, commit 
 - Games and answer submissions take a session-row lock so a simultaneous duplicate cannot increment a score twice.
 - The current-question alias supports the endpoint table. Answer submissions use `question_id` and `choice_id` as specified by the Week 13 module.
 - EXP and voucher redemption remain separate from the gameplay score and were not implemented in this milestone stack.
+
+## M4 · Automated tests and server preparation
+
+- Added Jest unit tests and Supertest requests on a dedicated database, CORS and Helmet, and URL-based PostgreSQL configuration.
+- Rehearsed the production start locally using a disposable database and environment-supplied administrator credentials.
+- Codex drafted the implementation and verification with the official module and the comparison repository's M2–M4 pull requests as references.
+- Before submission, complete each entry with your own dates, time, explanations, commit hashes, and pull request links.
