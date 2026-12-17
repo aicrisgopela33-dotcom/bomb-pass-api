@@ -151,3 +151,12 @@ course check resets its target database during the run.
   stored. Active players at closure become FINISHED and qualify as completed for
   the Hub. An explicit host end has no winner. The duration cap and last-player
   endings select the highest-ranked active player at the point the game ends.
+
+## Production rehearsal
+
+For a local production rehearsal, provide `DATABASE_URL`, `NODE_ENV=production`,
+`JWT_SECRET`, `HUB_API_KEY`, `CORS_ORIGINS`, `ADMIN_SCHOOL_ID`, and
+`ADMIN_PASSWORD` in the process environment and run `npm run start:render`.
+Set `DB_SSL=true` if the database uses a trusted TLS certificate. The command
+runs migrations, creates the admin account if needed, and starts the server.
+It does not run demo seeders.
