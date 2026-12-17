@@ -46,6 +46,9 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      question_started_at: DataTypes.DATE,
+      current_position: DataTypes.INTEGER,
+      question_order: DataTypes.JSONB,
       current_question_id: {
         type: DataTypes.INTEGER,
         allowNull: true,

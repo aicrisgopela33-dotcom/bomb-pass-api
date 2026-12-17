@@ -118,6 +118,64 @@
               }
             }
           ]
+        },
+        {
+          "name": "Log in as seeded player 2",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-1002\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"player2Token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as seeded player 3",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": \"2099-1003\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"player3Token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1415,50 +1473,13 @@
       ]
     },
     {
-      "name": "Sessions and players",
+      "name": "Play a whole game",
       "item": [
         {
-          "name": "Player cannot create a session",
+          "name": "Create the game",
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/sessions",
-            "body": {
-              "mode": "raw",
-              "raw": "{}"
-            },
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{playerToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ]
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Promoted host creates a session",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/sessions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"question_set_id\": \"{{sessionSetId}}\"\n}"
-            },
             "header": [
               {
                 "key": "Authorization",
@@ -1468,7 +1489,11 @@
                 "key": "Content-Type",
                 "value": "application/json"
               }
-            ]
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_set_id\": \"{{sessionSetId}}\"\n}"
+            }
           },
           "event": [
             {
@@ -1477,7 +1502,28 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                  "if (pm.response.code < 300) pm.collectionVariables.set(\"sessionId\", pm.response.json().session_id);"
+                  "pm.collectionVariables.set(\"sessionCode\", pm.response.json().join_code);",
+                  "pm.collectionVariables.set(\"playedSince\", new Date(Date.now() - 1000).toISOString());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the lobby",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Waiting\", () => pm.expect(pm.response.json().status).to.equal(\"waiting\"));"
                 ]
               }
             }
@@ -1517,11 +1563,24 @@
           ]
         },
         {
-          "name": "Public reads a waiting session",
+          "name": "Host cannot start before three joins",
           "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}",
-            "header": []
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"playing\"\n}"
+            }
           },
           "event": [
             {
@@ -1529,8 +1588,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Session is waiting\", () => pm.expect(pm.response.json().status).to.equal(\"waiting\"));"
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"NOT_ENOUGH_PLAYERS\", () => pm.expect(pm.response.json().error.code).to.equal(\"NOT_ENOUGH_PLAYERS\"));"
                 ]
               }
             }
@@ -1540,17 +1599,17 @@
           "name": "Require a token to join",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}/players/join",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nickname\": \"Week12Player\"\n}"
-            },
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/players",
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
-            ]
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Will be refused\"\n}"
+            }
           },
           "event": [
             {
@@ -1559,21 +1618,17 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
-                  "pm.test(\"Error code is AUTH_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"AUTH_REQUIRED\"));"
+                  "pm.test(\"AUTH_REQUIRED\", () => pm.expect(pm.response.json().error.code).to.equal(\"AUTH_REQUIRED\"));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Player joins the waiting session",
+          "name": "Player 1 joins",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}/players/join",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nickname\": \"Week12Player\"\n}"
-            },
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/players",
             "header": [
               {
                 "key": "Authorization",
@@ -1583,7 +1638,110 @@
                 "key": "Content-Type",
                 "value": "application/json"
               }
-            ]
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Week13Seat1\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"seat1\", pm.response.json().player_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 2 joins",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/players",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{player2Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Week13Seat2\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"seat2\", pm.response.json().player_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 3 joins",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/players",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{player3Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Week13Seat3\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"seat3\", pm.response.json().player_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 1 rejoins without a new seat",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/players",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
           },
           "event": [
             {
@@ -1592,17 +1750,115 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "if (pm.response.code < 300) pm.collectionVariables.set(\"playerId\", pm.response.json().player_id);"
+                  "pm.test(\"Seat preserved\", () => pm.expect(pm.response.json().player_id).to.equal(Number(pm.collectionVariables.get(\"seat1\"))));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Public lists players in the session",
+          "name": "Player cannot start",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"playing\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host starts the game",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"playing\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host cannot skip a position",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_position\": 3\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"NOT_NEXT_QUESTION\", () => pm.expect(pm.response.json().error.code).to.equal(\"NOT_NEXT_QUESTION\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read question one",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}/players",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/question",
             "header": []
           },
           "event": [
@@ -1612,23 +1868,35 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Joined player appears\", () => pm.expect(pm.response.json().map(player => player.player_id)).to.include(Number(pm.collectionVariables.get(\"playerId\"))));"
+                  "const question = pm.response.json().question;",
+                  "pm.test(\"The answer key is private\", () => pm.expect(question).not.to.have.property(\"correct_index\"));",
+                  "pm.collectionVariables.set(\"questionId\", question.question_id);",
+                  "pm.collectionVariables.set(\"choiceId\", question.choices[0].choice_id);",
+                  "pm.collectionVariables.set(\"wrongChoiceId\", question.choices[1].choice_id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Player cannot start the session",
+          "name": "Bomb holder cannot pass before a correct answer",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}/start",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/bomb-passes",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
-            ]
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_player_id\": \"{{seat2}}\"\n}"
+            }
           },
           "event": [
             {
@@ -1636,22 +1904,423 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Error code is FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.equal(\"FORBIDDEN\"));"
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"BOMB_PASS_LOCKED\", () => pm.expect(pm.response.json().error.code).to.equal(\"BOMB_PASS_LOCKED\"));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Session host starts the game",
+          "name": "Player 1 answers question one",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}/start",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{choiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Correct answers score 10\", () => pm.expect(pm.response.json().answer.points).to.equal(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 2 answers question one",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{player2Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{choiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Correct answers score 10\", () => pm.expect(pm.response.json().answer.points).to.equal(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 3 answers question one",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{player3Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{choiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Correct answers score 10\", () => pm.expect(pm.response.json().answer.points).to.equal(10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate answer",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{choiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"ANSWER_ALREADY_SUBMITTED\", () => pm.expect(pm.response.json().error.code).to.equal(\"ANSWER_ALREADY_SUBMITTED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holder passes to player 2",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/bomb-passes",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_player_id\": \"{{seat2}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Holder changed\", () => pm.expect(pm.response.json().bomb_holder_player_id).to.equal(Number(pm.collectionVariables.get(\"seat2\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host advances to question two",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_position\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read question two",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/question",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const question = pm.response.json().question;",
+                  "pm.collectionVariables.set(\"questionId\", question.question_id);",
+                  "pm.collectionVariables.set(\"choiceId\", question.choices[0].choice_id);",
+                  "pm.collectionVariables.set(\"wrongChoiceId\", question.choices[1].choice_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 1 answers question two",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{choiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 2 answers question two",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{player2Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{choiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player 3 answers question two",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/answers",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{player3Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{questionId}}\",\n  \"choice_id\": \"{{wrongChoiceId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current cycle has no third question",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_position\": 3\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"NO_MORE_QUESTIONS\", () => pm.expect(pm.response.json().error.code).to.equal(\"NO_MORE_QUESTIONS\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Host ends the game",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{practiceToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ended\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leaderboard contains final ranks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/sessions/{{sessionCode}}/leaderboard",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Scores and final ranks persisted\", () => pm.expect(pm.response.json().leaderboard.map(p => [p.score, p.rank, p.final_rank])).to.deep.equal([[20,1,1],[20,1,2],[10,3,3]]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hub results include this completed game",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/results?since={{playedSince}}",
+            "header": [
+              {
+                "key": "X-Hub-Key",
+                "value": "{{hubKey}}"
               }
             ]
           },
@@ -1662,32 +2331,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Session is playing\", () => pm.expect(pm.response.json().status).to.equal(\"playing\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Session host ends the game",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/sessions/{{sessionId}}/end",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{practiceToken}}"
-              }
-            ]
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Session is ended\", () => pm.expect(pm.response.json().status).to.equal(\"ended\"));"
+                  "const game = pm.response.json().results.find(item => item.session_code === String(pm.collectionVariables.get(\"sessionCode\")));",
+                  "pm.test(\"All three players completed the game\", () => pm.expect(game.players.filter(p => p.completed)).to.have.lengthOf(3));"
                 ]
               }
             }

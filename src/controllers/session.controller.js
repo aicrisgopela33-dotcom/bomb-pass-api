@@ -1,4 +1,5 @@
 const { matchedData } = require('express-validator');
+const gameplay = require('../services/gameplay.service');
 const sessionService = require('../services/session.service');
 
 function toJson(session) {
@@ -13,6 +14,8 @@ function toJson(session) {
     session_end_reason: session.session_end_reason,
     bomb_holder_player_id: session.bomb_holder_player_id,
     bomb_expires_at: session.bomb_expires_at,
+    question_started_at: session.question_started_at,
+    current_position: session.current_position,
     current_question_id: session.current_question_id,
     current_cycle_number: session.current_cycle_number,
     question_expires_at: session.question_expires_at,
@@ -58,35 +61,41 @@ async function getOne(req, res, next) {
   }
 }
 
-async function start(req, res, next) {
-  try {
-    const { id } = matchedData(req, { locations: ['params'] });
-    const session = await sessionService.start(Number(id), req.user);
-    return res.status(200).json(toJson(session));
-  } catch (err) {
-    return next(err);
-  }
+async function start(req, res) {
+  return res.json(toJson(await gameplay.change(req.params.id, { status: 'playing' }, req.user, false)));
 }
 
-async function end(req, res, next) {
-  try {
-    const { id } = matchedData(req, { locations: ['params'] });
-    const data = matchedData(req, { locations: ['body'] });
-    const session = await sessionService.end(
-      Number(id),
-      data.session_end_reason,
-      req.user
-    );
-    return res.status(200).json(toJson(session));
-  } catch (err) {
-    return next(err);
-  }
+async function end(req, res) {
+  return res.json(toJson(await gameplay.change(req.params.id, { status: 'ended' }, req.user, false)));
 }
 
-module.exports = {
-  create,
-  list,
-  getOne,
-  start,
-  end,
-};
+async function change(req, res) {
+  const data = matchedData(req, { locations: ['body'] });
+  return res.json(toJson(await gameplay.change(req.params.id, data, req.user)));
+}
+
+async function current(req, res) {
+  return res.json(await gameplay.current(req.params.id));
+}
+
+async function submit(req, res) {
+  return res.status(201).json({
+    answer: await gameplay.submit(req.params.id, matchedData(req, { locations: ['body'] }), req.user),
+  });
+}
+
+async function passBomb(req, res) {
+  const { target_player_id } = matchedData(req, { locations: ['body'] });
+  return res.json(toJson(await gameplay.passBomb(req.params.id, target_player_id, req.user)));
+}
+
+async function leaderboard(req, res) {
+  const { limit = 10 } = matchedData(req, { locations: ['query'] });
+  return res.json({ leaderboard: await gameplay.leaderboard(req.params.id, limit) });
+}
+
+async function results(req, res) {
+  return res.json(await gameplay.getResults(req.params.id, req.user));
+}
+
+module.exports = { results, create, list, getOne, start, end, change, current, submit, passBomb, leaderboard };

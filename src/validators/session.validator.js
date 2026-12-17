@@ -2,7 +2,7 @@ const { body, param, query } = require('express-validator');
 
 const sessionIdParam = [
   param('id')
-    .isInt({ min: 1 })
+    .isInt({ min: 1, max: 2147483647 })
     .withMessage('id must be a positive integer.')
     .toInt(),
 ];
@@ -39,8 +39,8 @@ const createRules = [
     .toInt(),
   body('bomb_time_limit_seconds')
     .optional()
-    .isInt({ min: 10, max: 120 })
-    .withMessage('bomb_time_limit_seconds must be between 10 and 120.')
+    .isInt({ min: 20, max: 60 })
+    .withMessage('bomb_time_limit_seconds must be between 20 and 60.')
     .toInt(),
 ];
 
@@ -54,7 +54,31 @@ const endRules = [
     ),
 ];
 
+const positiveId = (key) => body(key).isInt({ min: 1, max: 2147483647 }).toInt();
+const changeRules = [
+  ...sessionIdParam,
+  body('status').optional().isIn(['playing', 'ended']),
+  positiveId('current_position').optional(),
+  positiveId('current_cycle_number').optional(),
+  body().custom((data) => {
+    if (data?.status && data.current_position === undefined && data.current_cycle_number === undefined) return true;
+    if (!data?.status && data?.current_position !== undefined) return true;
+    throw new Error('Send a status change or a next question position.');
+  }),
+];
+
+const answerRules = [
+  ...sessionIdParam,
+  positiveId('question_id'),
+  positiveId('choice_id'),
+  body().custom((data) => Object.keys(data ?? {}).every((key) => ['question_id', 'choice_id'].includes(key)))
+    .withMessage('Send only question_id and choice_id.'),
+];
+
 module.exports = {
+  changeRules,
+  answerRules,
+  positiveId,
   sessionIdParam,
   listQuery,
   createRules,

@@ -22,9 +22,11 @@ function toJson(player) {
 
 async function listBySession(req, res, next) {
   try {
-    const { id } = matchedData(req, { locations: ['params'] });
+    const { id } = req.params;
     const players = await playerService.listBySession(Number(id));
-    return res.status(200).json(players.map(toJson));
+    return res.status(200).json(players.map(({ player_id, nickname, score, player_status, connection_status, final_rank }) => ({
+      player_id, nickname, score, player_status, connection_status, final_rank,
+    })));
   } catch (err) {
     return next(err);
   }
@@ -32,14 +34,16 @@ async function listBySession(req, res, next) {
 
 async function joinOrRejoin(req, res, next) {
   try {
-    const { id } = matchedData(req, { locations: ['params'] });
+    const { id } = req.params;
     const data = matchedData(req, { locations: ['body'] });
-    const player = await playerService.joinOrRejoin(
+    const useCode = !req.path.endsWith('/join');
+    const { player, created } = await playerService.joinOrRejoin(
       Number(id),
       data,
-      req.user
+      req.user,
+      useCode
     );
-    return res.status(200).json(toJson(player));
+    return res.status(useCode && created ? 201 : 200).json(toJson(player));
   } catch (err) {
     return next(err);
   }
@@ -70,7 +74,19 @@ async function leave(req, res, next) {
   }
 }
 
+async function rejoin(req, res) {
+  const player = await playerService.joinOrRejoin(req.params.id, {}, req.user, true);
+  return res.json(toJson(player.player));
+}
+
+async function forfeit(req, res) {
+  const player = await playerService.forfeit(req.params.id, Number(req.params.playerId), req.user);
+  return res.json(toJson(player));
+}
+
 module.exports = {
+  rejoin,
+  forfeit,
   listBySession,
   joinOrRejoin,
   updateStatus,

@@ -1,176 +1,87 @@
 const AppError = require('../errors/app-error');
-const sessionService = require('./session.service');
-const playerRepository = require('../repositories/player.repository');
+const { User } = require('../models');
+const gameplay = require('./gameplay.service');
+const players = require('../repositories/player.repository');
 
-const MAX_PLAYERS_PER_SESSION = 8;
+const MAX_PLAYERS = 15;
 
 async function findOrFail(playerId) {
-  const player = await playerRepository.findById(playerId);
-  if (!player) {
-    throw AppError.notFound(
-      'PLAYER_NOT_FOUND',
-      `No player has the id ${playerId}.`
-    );
-  }
+  const player = await players.findById(playerId);
+  if (!player) throw AppError.notFound('PLAYER_NOT_FOUND', 'The player does not exist.');
   return player;
 }
 
-async function listBySession(sessionId) {
-  await sessionService.findOrFail(sessionId);
-  return playerRepository.findAllBySession(sessionId);
+function listBySession(value) {
+  return gameplay.inSession(value, (session, seats) => seats);
 }
 
-async function joinOrRejoin(sessionId, data, user) {
-  const session = await sessionService.findOrFail(sessionId);
+function joinOrRejoin(value, data, user, preferCode) {
+  return gameplay.inSession(value, async (session, seats, now, transaction) => {
+    if (session.status === 'ended') throw AppError.conflict('SESSION_ENDED', 'This session ended.');
+    await User.findByPk(user.user_id, { transaction, lock: transaction.LOCK.UPDATE });
+    const existing = seats.find((seat) => seat.user_id === user.user_id);
+    if (existing?.player_status === 'FORFEITED') {
+      throw AppError.conflict('PLAYER_FORFEITED', 'A forfeited seat cannot rejoin.');
+    }
 
-  if (session.status === 'ended') {
-    throw AppError.conflict(
-      'SESSION_ENDED',
-      'Cannot join a session that has already ended.'
-    );
-  }
+    const other = await players.findActiveMembershipForUser(user.user_id, session.session_id, transaction);
+    if (other) throw AppError.conflict('ALREADY_IN_ANOTHER_GAME', 'You are connected in another active session.');
+    if (existing) {
+      await existing.update({ connection_status: 'CONNECTED', disconnected_at: null, last_seen_at: now }, { transaction });
+      return { player: existing, created: false };
+    }
+    if (session.status !== 'waiting') {
+      throw AppError.conflict('GAME_ALREADY_STARTED', 'New players may join only while the session is waiting.');
+    }
+    if (seats.length >= MAX_PLAYERS) throw AppError.conflict('SESSION_FULL', 'This session has no seats left.');
+    if (!data.nickname) throw AppError.badRequest('VALIDATION_FAILED', 'A nickname is required for the first join.');
+    const player = await players.Player.create({
+      session_id: session.session_id, user_id: user.user_id, nickname: data.nickname, score: 0,
+      player_status: 'JOINED', connection_status: 'CONNECTED', joined_at: now, last_seen_at: now,
+    }, { transaction });
+    return { player, created: true };
+  }, { preferCode });
+}
 
-  const otherActive = await playerRepository.findActiveMembershipForUser(
-    user.user_id,
-    sessionId
-  );
-  if (otherActive) {
-    throw AppError.conflict(
-      'ALREADY_IN_ANOTHER_GAME',
-      'You are already connected in another active game session.'
-    );
-  }
+async function updateStatus(playerId, data, user, sessionCode) {
+  const value = sessionCode ?? (await findOrFail(playerId)).session_id;
+  return gameplay.inSession(value, async (session, seats, now, transaction) => {
+    const seat = seats.find((player) => player.player_id === playerId);
+    if (!seat) throw AppError.notFound('PLAYER_NOT_FOUND', 'That seat does not belong to the session.');
+    if (seat.user_id !== user.user_id) throw AppError.forbidden('FORBIDDEN', 'Only the account that joined may update this seat.');
+    if (session.status === 'ended') throw AppError.conflict('SESSION_ENDED', 'This session ended.');
+    if (!data.connection_status && data.player_status !== 'FORFEITED') {
+      throw AppError.badRequest('INVALID_PLAYER_CHANGE', 'Only connection changes and forfeiting are supported.');
+    }
 
-  const existing = await playerRepository.findBySessionAndUser(
-    sessionId,
-    user.user_id
-  );
-  const now = new Date();
-
-  if (existing) {
-    const changes = {
-      connection_status: 'CONNECTED',
+    const leaving = data.player_status === 'FORFEITED';
+    const disconnected = leaving || data.connection_status === 'DISCONNECTED';
+    await seat.update({
       last_seen_at: now,
-      disconnected_at: null,
-    };
-    if (data.nickname) {
-      changes.nickname = data.nickname;
+      connection_status: disconnected ? 'DISCONNECTED' : 'CONNECTED',
+      disconnected_at: disconnected ? now : null,
+      ...(leaving ? { player_status: 'FORFEITED', forfeited_at: now } : {}),
+    }, { transaction });
+
+    if (leaving && session.status === 'playing') {
+      const remaining = seats.filter((player) => player.player_status === 'ACTIVE');
+      if (remaining.length <= 1) await gameplay.finish(session, seats, 'last_player', now, transaction);
+      else if (session.bomb_holder_player_id === seat.player_id) {
+        await session.update({ bomb_holder_player_id: remaining[0].player_id }, { transaction });
+      }
     }
-    if (existing.player_status === 'JOINED' && session.status === 'playing') {
-      changes.player_status = 'ACTIVE';
-    }
-    return playerRepository.update(existing, changes);
-  }
-
-  if (session.status !== 'waiting') {
-    throw AppError.conflict(
-      'GAME_ALREADY_STARTED',
-      'New players can only join while the session is waiting in the lobby.'
-    );
-  }
-
-  const playerCount = await playerRepository.countBySession(sessionId);
-  if (playerCount >= MAX_PLAYERS_PER_SESSION) {
-    throw AppError.conflict(
-      'SESSION_FULL',
-      `This session has reached the maximum of ${MAX_PLAYERS_PER_SESSION} players.`
-    );
-  }
-
-  return playerRepository.create({
-    session_id: sessionId,
-    user_id: user.user_id,
-    nickname: data.nickname,
-    score: 0,
-    player_status: 'JOINED',
-    connection_status: 'CONNECTED',
-    joined_at: now,
-    last_seen_at: now,
-  });
-}
-
-async function updateStatus(playerId, data, user) {
-  const player = await findOrFail(playerId);
-  const session = await sessionService.findOrFail(player.session_id);
-
-  const isSelf = player.user_id === user.user_id;
-  const isHostOrAdmin =
-    session.host_user_id === user.user_id || user.role === 'ADMIN';
-
-  if (!isSelf && !isHostOrAdmin) {
-    throw AppError.forbidden(
-      'FORBIDDEN',
-      'You do not have permission to update this player.'
-    );
-  }
-
-  const now = new Date();
-  const changes = {
-    last_seen_at: now,
-  };
-
-  if (data.player_status) {
-    changes.player_status = data.player_status;
-    if (data.player_status === 'ELIMINATED') {
-      changes.eliminated_at = now;
-    } else if (data.player_status === 'FORFEITED') {
-      changes.forfeited_at = now;
-      changes.connection_status = 'DISCONNECTED';
-      changes.disconnected_at = now;
-    } else if (data.player_status === 'FINISHED') {
-      changes.finished_at = now;
-    }
-  }
-
-  if (data.connection_status) {
-    changes.connection_status = data.connection_status;
-    changes.disconnected_at =
-      data.connection_status === 'DISCONNECTED' ? now : null;
-  }
-
-  if (typeof data.score === 'number') {
-    changes.score = data.score;
-  }
-
-  if (typeof data.final_rank === 'number') {
-    changes.final_rank = data.final_rank;
-  }
-
-  return playerRepository.update(player, changes);
+    return seat;
+  }, { preferCode: sessionCode !== undefined });
 }
 
 async function leave(playerId, user) {
-  const player = await findOrFail(playerId);
-  const session = await sessionService.findOrFail(player.session_id);
-
-  const isSelf = player.user_id === user.user_id;
-  const isHostOrAdmin =
-    session.host_user_id === user.user_id || user.role === 'ADMIN';
-
-  if (!isSelf && !isHostOrAdmin) {
-    throw AppError.forbidden(
-      'FORBIDDEN',
-      'You can only leave your own player slot unless you are the host.'
-    );
-  }
-
-  const now = new Date();
-  const nextStatus =
-    player.player_status === 'JOINED' ? 'FORFEITED' : player.player_status;
-
-  return playerRepository.update(player, {
-    player_status: nextStatus,
-    connection_status: 'DISCONNECTED',
-    disconnected_at: now,
-    forfeited_at: nextStatus === 'FORFEITED' ? now : player.forfeited_at,
-    last_seen_at: now,
-  });
+  const seat = await findOrFail(playerId);
+  if (seat.player_status === 'JOINED') return updateStatus(playerId, { player_status: 'FORFEITED' }, user);
+  return updateStatus(playerId, { connection_status: 'DISCONNECTED' }, user);
 }
 
-module.exports = {
-  findOrFail,
-  listBySession,
-  joinOrRejoin,
-  updateStatus,
-  leave,
-};
+function forfeit(code, playerId, user) {
+  return updateStatus(playerId, { player_status: 'FORFEITED' }, user, code);
+}
+
+module.exports = { listBySession, joinOrRejoin, updateStatus, leave, forfeit };

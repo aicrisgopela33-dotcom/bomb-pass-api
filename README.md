@@ -131,10 +131,23 @@ course check resets its target database during the run.
 | PATCH | `/players/:playerId/status` | `PLAYER`, `HOST`, `ADMIN` | Update a player seat's status |
 | POST | `/players/:playerId/leave` | `PLAYER`, `HOST`, `ADMIN` | Leave/forfeit a player seat |
 
-## Week 13 question bank
+## Week 13 question bank and gameplay
 
-Question sets support paging, search by title or subject, and allow-listed
-sorting. Use `?include=questions` to load questions and their choices with one
-set. Questions use a zero-based `correct_index` and 2–4 choices. The bank
-supports JSON export, import, and copy. Send an optional PNG or JPEG cover in
-the `cover` field, at most 1 MB. A set freezes when a session references it.
+- Question sets support paging, search by title or subject, and allow-listed sorting.
+  Use `?include=questions` to load questions and their choices with one set.
+  Questions use zero-based `correct_index` and 2–4 choices. The bank supports JSON
+  export, import, and copy. The file field for an optional PNG or JPEG cover is
+  `cover`, with a 1 MB limit. A set freezes after a session references it.
+- Start with at least three players. Each question has a shared server-calculated
+  answer deadline. Correct answers score 10 points, and wrong or timed-out answers
+  score zero. Only a current holder with a correct answer can pass the bomb.
+  The separate bomb deadline records a penalty, and a third penalty eliminates
+  the holder. Game reads and gameplay actions reconcile elapsed clocks.
+- Use the join code for gameplay routes. The Week 11 numeric-ID start, end,
+  and join routes are still available. Advance with `current_position`. To start a
+  fresh shuffled cycle after the last question, send position 1 and the next
+  `current_cycle_number`. The current-question response hides the answer key.
+- Live leaderboard ranks share scores. A completed game's unique final ranks are
+  stored. Active players at closure become FINISHED and qualify as completed for
+  the Hub. An explicit host end has no winner. The duration cap and last-player
+  endings select the highest-ranked active player at the point the game ends.

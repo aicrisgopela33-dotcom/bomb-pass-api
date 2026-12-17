@@ -31,7 +31,7 @@ const { sequelize } = require('../models');
 
 async function findFinishedGamePlayers(since) {
   const sql = `
-    SELECT s.join_code AS session_code,
+    SELECT s.session_id, s.join_code AS session_code,
            s.started_at AS started_at,
            s.ended_at AS ended_at,
            u.school_id AS school_id,
