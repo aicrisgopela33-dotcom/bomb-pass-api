@@ -3,7 +3,7 @@ require('dotenv').config({ quiet: true });
 const nodeEnv = process.env.NODE_ENV || 'development';
 const databaseUrl = process.env.DATABASE_URL || null;
 const databaseKeys = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
-const required = ['HUB_API_KEY', 'JWT_SECRET', ...(databaseUrl ? [] : databaseKeys)];
+const required = ['HUB_API_KEY', 'JWT_SECRET', 'CORS_ORIGINS', ...(databaseUrl ? [] : databaseKeys)];
 const missing = required.filter((key) => !process.env[key]);
 if (missing.length) throw new Error('Missing required .env keys: ' + missing.join(', '));
 
