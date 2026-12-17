@@ -28,7 +28,7 @@ function countBySession(sessionId) {
   });
 }
 
-function findActiveMembershipForUser(userId, excludeSessionId = null) {
+function findActiveMembershipForUser(userId, excludeSessionId = null, transaction) {
   const where = {
     user_id: userId,
     player_status: { [Op.in]: ['JOINED', 'ACTIVE'] },
@@ -38,7 +38,7 @@ function findActiveMembershipForUser(userId, excludeSessionId = null) {
     where.session_id = { [Op.ne]: excludeSessionId };
   }
 
-  return Player.findOne({ where });
+  return Player.findOne({ where, transaction });
 }
 
 function create(data) {

@@ -24,15 +24,15 @@ async function listFinishedGames(since) {
   // One entry per finished game, in the order the games ended.
   const games = new Map();
   for (const row of rows) {
-    if (!games.has(row.session_code)) {
-      games.set(row.session_code, {
+    if (!games.has(row.session_id)) {
+      games.set(row.session_id, {
         session_code: String(row.session_code),
         started_at: row.started_at ? new Date(row.started_at).toISOString() : null,
         ended_at: new Date(row.ended_at).toISOString(),
         players: [],
       });
     }
-    games.get(row.session_code).players.push({
+    games.get(row.session_id).players.push({
       school_id: String(row.school_id),
       nickname: String(row.nickname),
       score: Number(row.score),

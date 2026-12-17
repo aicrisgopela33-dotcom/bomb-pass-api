@@ -2,8 +2,8 @@ const { Op } = require('sequelize');
 const { sequelize, DataTypes } = require('../models');
 const GameSession = require('../models/session')(sequelize, DataTypes);
 
-function findById(sessionId) {
-  return GameSession.findByPk(sessionId);
+function findById(sessionId, options) {
+  return GameSession.findByPk(sessionId, options);
 }
 
 function findByJoinCodeOpen(joinCode) {
@@ -15,8 +15,9 @@ function findByJoinCodeOpen(joinCode) {
   });
 }
 
-function findOpenByHost(hostUserId) {
+function findOpenByHost(hostUserId, options = {}) {
   return GameSession.findOne({
+    ...options,
     where: {
       host_user_id: hostUserId,
       status: { [Op.in]: ['waiting', 'playing'] },

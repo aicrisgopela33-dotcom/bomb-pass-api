@@ -2,14 +2,14 @@ const { body, param } = require('express-validator');
 
 const sessionIdParam = [
   param('id')
-    .isInt({ min: 1 })
+    .isInt({ min: 1, max: 2147483647 })
     .withMessage('id must be a positive integer.')
     .toInt(),
 ];
 
 const playerIdParam = [
   param('playerId')
-    .isInt({ min: 1 })
+    .isInt({ min: 1, max: 2147483647 })
     .withMessage('playerId must be a positive integer.')
     .toInt(),
 ];
@@ -17,8 +17,7 @@ const playerIdParam = [
 const joinRules = [
   ...sessionIdParam,
   body('nickname')
-    .exists({ checkFalsy: true })
-    .withMessage('nickname is required.')
+    .optional()
     .bail()
     .isString()
     .withMessage('nickname must be a string.')
@@ -39,21 +38,13 @@ const updateStatusRules = [
     .optional()
     .isIn(['CONNECTED', 'DISCONNECTED'])
     .withMessage('connection_status must be CONNECTED or DISCONNECTED.'),
-  body('score')
-    .optional()
-    .isInt({ min: 0 })
-    .withMessage('score must be a non-negative integer.')
-    .toInt(),
-  body('final_rank')
-    .optional()
-    .isInt({ min: 1 })
-    .withMessage('final_rank must be a positive integer.')
-    .toInt(),
+  body().custom((data) => {
+    if (data?.score !== undefined || data?.final_rank !== undefined ||
+        (data?.player_status !== undefined && data.player_status !== 'FORFEITED')) {
+      throw new Error('The server controls scores, ranks, and gameplay status.');
+    }
+    return true;
+  }),
 ];
 
-module.exports = {
-  sessionIdParam,
-  playerIdParam,
-  joinRules,
-  updateStatusRules,
-};
+module.exports = { sessionIdParam, playerIdParam, joinRules, updateStatusRules };

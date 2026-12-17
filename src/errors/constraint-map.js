@@ -1,4 +1,7 @@
 const CONSTRAINT_MAP = {
+  uq_answers_player_occurrence: {
+    status: 409, code: 'ANSWER_ALREADY_SUBMITTED', message: 'This question already has your answer.',
+  },
   users_school_id_key: {
     status: 409,
     code: 'SCHOOL_ID_TAKEN',

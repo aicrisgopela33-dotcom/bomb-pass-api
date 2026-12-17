@@ -17,6 +17,9 @@ sessionPlayerRouter.post(
   controller.joinOrRejoin
 );
 
+sessionPlayerRouter.post('/', requireUser(), rules.joinRules, validate, controller.joinOrRejoin);
+sessionPlayerRouter.delete('/:playerId', requireUser(), rules.sessionIdParam, rules.playerIdParam, validate, controller.forfeit);
+
 // Player-scoped routes (mounted at /players)
 router.patch(
   '/:playerId/status',
