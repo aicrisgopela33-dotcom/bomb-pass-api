@@ -1,71 +1,64 @@
 const { matchedData } = require('express-validator');
-const questionSetService = require('../services/question-set.service');
+const sets = require('../services/question-set.service');
+const transfer = require('../services/question-transfer.service');
+const bank = require('../services/question-bank.service');
 
-function toJson(set) {
-  return {
-    question_set_id: set.question_set_id,
-    owner_user_id: set.owner_user_id,
-    title: set.title,
-    description: set.description,
-    subject: set.subject,
-    grade_level: set.grade_level,
-  };
+function requestId(req) {
+  return Number(req.params.id);
 }
 
-async function list(req, res, next) {
-  try {
-    const sets = await questionSetService.list(req.user);
-    return res.status(200).json(sets.map(toJson));
-  } catch (err) {
-    return next(err);
-  }
+async function list(req, res) {
+  return res.json(await sets.list(req.user, matchedData(req)));
 }
 
-async function getOne(req, res, next) {
-  try {
-    const { id } = matchedData(req, { locations: ['params'] });
-    const set = await questionSetService.getOne(Number(id), req.user);
-    return res.status(200).json(toJson(set));
-  } catch (err) {
-    return next(err);
-  }
+async function getOne(req, res) {
+  return res.json(await sets.getOne(requestId(req), req.user, req.query.include === 'questions'));
 }
 
-async function create(req, res, next) {
-  try {
-    const data = matchedData(req, { locations: ['body'] });
-    const set = await questionSetService.create(data, req.user);
-    return res.status(201).json(toJson(set));
-  } catch (err) {
-    return next(err);
-  }
+async function create(req, res) {
+  return res.status(201).json(await sets.create(matchedData(req), req.user));
 }
 
-async function update(req, res, next) {
-  try {
-    const { id } = matchedData(req, { locations: ['params'] });
-    const changes = matchedData(req, { locations: ['body'] });
-    const set = await questionSetService.update(Number(id), changes, req.user);
-    return res.status(200).json(toJson(set));
-  } catch (err) {
-    return next(err);
-  }
+async function update(req, res) {
+  const data = matchedData(req, { locations: ['body'] });
+  return res.json(await sets.update(requestId(req), data, req.user));
 }
 
-async function remove(req, res, next) {
-  try {
-    const { id } = matchedData(req, { locations: ['params'] });
-    await questionSetService.remove(Number(id), req.user);
-    return res.status(204).send();
-  } catch (err) {
-    return next(err);
-  }
+async function remove(req, res) {
+  await sets.remove(requestId(req), req.user);
+  return res.status(204).end();
 }
 
-module.exports = {
-  list,
-  getOne,
-  create,
-  update,
-  remove,
-};
+async function cover(req, res) {
+  return res.json(await sets.uploadCover(requestId(req), req.file, req.user));
+}
+
+async function listQuestions(req, res) {
+  return res.json({ questions: await bank.list(requestId(req), req.user) });
+}
+
+async function storeQuestion(req, res) {
+  const questionId = Number(req.params.questionId) || null;
+  const data = matchedData(req, { locations: ['body'] });
+  const question = await bank.store(requestId(req), questionId, data, req.user);
+  return res.status(questionId ? 200 : 201).json({ question });
+}
+
+async function removeQuestion(req, res) {
+  await bank.remove(requestId(req), Number(req.params.questionId), req.user);
+  return res.status(204).end();
+}
+
+async function exportSet(req, res) {
+  return res.json(await transfer.exportSet(requestId(req), req.user));
+}
+
+async function importSet(req, res) {
+  return res.status(201).json(await transfer.saveImportedSet(req.body, req.user));
+}
+
+async function copy(req, res) {
+  return res.status(201).json(await transfer.copySet(requestId(req), req.user));
+}
+
+module.exports = { exportSet, importSet, copy, list, getOne, create, update, remove, cover, listQuestions, storeQuestion, removeQuestion };

@@ -130,3 +130,11 @@ course check resets its target database during the run.
 | POST | `/sessions/:id/players/join` | `PLAYER`, `HOST`, `ADMIN` | Join a lobby session or rejoin an existing seat |
 | PATCH | `/players/:playerId/status` | `PLAYER`, `HOST`, `ADMIN` | Update a player seat's status |
 | POST | `/players/:playerId/leave` | `PLAYER`, `HOST`, `ADMIN` | Leave/forfeit a player seat |
+
+## Week 13 question bank
+
+Question sets support paging, search by title or subject, and allow-listed
+sorting. Use `?include=questions` to load questions and their choices with one
+set. Questions use a zero-based `correct_index` and 2–4 choices. The bank
+supports JSON export, import, and copy. Send an optional PNG or JPEG cover in
+the `cover` field, at most 1 MB. A set freezes when a session references it.

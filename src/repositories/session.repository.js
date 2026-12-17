@@ -38,8 +38,8 @@ function findAll({ status, limit = 20, offset = 0 }) {
   });
 }
 
-function create(data) {
-  return GameSession.create(data);
+function create(data, options) {
+  return GameSession.create(data, options);
 }
 
 function update(session, changes) {
